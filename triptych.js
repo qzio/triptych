@@ -66,7 +66,8 @@ function ajax(rawUrl, method, formData, target) {
       return null
     }
 
-    const opts = { method }
+    // add a header to enable server-side detection of triptych requests
+    const opts = {method, headers: {'X-Requested-With': 'Triptych'} }
     // If the methods allow for request bodies, add the data to the request body
     if (method !== 'GET' && method !== 'DELETE') {
       opts.body = formData
