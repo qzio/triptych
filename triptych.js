@@ -3,37 +3,6 @@ var ADDITIONAL_FORM_METHODS = ['PUT', 'PATCH', 'DELETE']
 var EXISTING_TARGET_KEYWORDS = ['_self', '_blank', '_parent', '_top', '_unfencedTop']
 
 /**
- * Mimic a full-page navigattion with the history API and a full-document replacement.
- *
- * @param {string} html
- * @param {string} url
- * @param {boolean} addHistory
- */
-function replacePage(html, url, addHistory) {
-  if (!history.state) {
-    const state = { html: document.documentElement.innerHTML, url: window.location.href }
-    history.replaceState(state, "")
-  }
-
-  // Replace the page's HTML and, if applicable, add it to the history state
-  document.querySelector('html').innerHTML = html
-  if (addHistory) history.pushState({ html, url }, "", url)
-
-
-  // We have to manually execute all the scripts that we inserted into the page
-  document.querySelectorAll('script').forEach(oldScript => {
-    const newScript = document.createElement("script")
-    Array.from(oldScript.attributes).forEach(attr => {
-      newScript.setAttribute(attr.name, attr.value)
-    })
-
-    const scriptText = document.createTextNode(oldScript.innerHTML)
-    newScript.appendChild(scriptText)
-    oldScript.replaceWith(newScript)
-  })
-}
-
-/**
  * Return the function that performs the request and replacement when fired
  *
  * @param {string} rawUrl
@@ -79,16 +48,13 @@ function ajax(rawUrl, method, formData, target) {
 
     const res = await fetch(url, opts)
     const responseText = await res.text()
-    if (targetElement) {
-      const template = document.createElement('template')
-      template.innerHTML = responseText
-      processNode(template.content)
+    const template = document.createElement('template')
+    // the responseText is from the server and is trusted
+    template.innerHTML = responseText // nosemgrep: javascript.browser.security.insecure-document-method.insecure-document-method
+    processNode(template.content)
 
-      // @ts-ignore - all the targets are going to be Elements
-      targetElement.replaceWith(template.content)
-    } else {
-      replacePage(responseText, res.url)
-    }
+    // @ts-ignore - all the targets are going to be Elements
+    targetElement.replaceWith(template.content)
   }
 }
 
@@ -142,9 +108,3 @@ if (document.readyState === "loading") {
 } else {
   processNode(document)
 }
-
-// Handle forward/back buttons
-window.addEventListener("popstate", (event) => {
-  if (event.state) replacePage(event.state.html, event.state.url, true)
-}, { once: true })
-
